@@ -4,14 +4,17 @@
 #include <string.h>
 
 int main(int argc, char **argv) {
-  int rank, size, N; // αρχικοποίηση μεταβλητών
+  // αρχικοποίηση μεταβλητών
+  int rank, size, N;
+  char option = '1';
 
   // αρχικοποίηση του MPI
   MPI_Init(&argc, &argv);
   MPI_Comm_rank(MPI_COMM_WORLD, &rank);
   MPI_Comm_size(MPI_COMM_WORLD, &size);
 
-  for (;;) {
+  // επαναλήψη του προγράμματος μέχρι να επιλεχθεί η έξοδος
+  while (option != '2') {
     if (rank == 0) {
       // Εισαγωγή του μεγέθους του πίνακα
       printf("Δώσε το μέγεθος του πίνακα: ");
@@ -56,9 +59,11 @@ int main(int argc, char **argv) {
 
     int comparisons = N - 1; // συνολικός αριθμός ελέγχων ταξινόμησης
     int base = comparisons / size;
-    int remainder = comparisons % size; // υπολογισμός υπολοίπου δίαιρεσης των ελέγχων με τον αριθμό των ranks
+    int remainder = comparisons % size; // υπολογισμός υπολοίπου δίαιρεσης των
+                                        // ελέγχων με τον αριθμό των ranks
 
-    // υπολογισμός πρώτου στοιχείου στήματος και μεγέθους τμήματος για την διαίρεση του όγκου εργασίας
+    // υπολογισμός πρώτου στοιχείου στήματος και μεγέθους τμήματος για την
+    // διαίρεση του όγκου εργασίας
     int count = base + (rank < remainder);
     int start = rank * base + (rank < remainder ? rank : remainder);
 
@@ -71,7 +76,7 @@ int main(int argc, char **argv) {
     }
 
     if (rank > 0) {
-    // αποστολή αποτελέσματος ελέγχου ταξινόμησης στο rank 0
+      // αποστολή αποτελέσματος ελέγχου ταξινόμησης στο rank 0
       MPI_Send(&who_broke_the_rules, 1, MPI_INT, 0, 200, MPI_COMM_WORLD);
     } else {
       int result = who_broke_the_rules;
@@ -86,7 +91,8 @@ int main(int argc, char **argv) {
       if (result == -1) {
         printf("Ο πίνακας είναι ταξινομημένος\n");
       } else {
-        printf("Ο πίνακας δεν είναι ταξινομημένος επειδή το %d είναι μεγαλύτερο από το %d\n",
+        printf("Ο πίνακας δεν είναι ταξινομημένος επειδή το %d είναι "
+               "μεγαλύτερο από το %d\n",
                array[result], array[result + 1]);
       }
     }
@@ -95,19 +101,25 @@ int main(int argc, char **argv) {
     free(array);
 
     if (rank == 0) {
-      // μενού επιλογών
-      printf("1. Συνέχεια\n");
-      printf("2. Έξοδος\n");
-      printf("Δώστε την επιλογή σας: ");
-      char option = getchar();
-      while ((getchar()) != '\n')
-        ;
+      do {
+        // μενού επιλογών
+        printf("1. Συνέχεια\n");
+        printf("2. Έξοδος\n");
+        printf("Δώστε την επιλογή σας: ");
+        option = getchar();
+        while ((getchar()) != '\n')
+          ;
+      } while (
+          (option != '1') &&
+          (option !=
+           '2')); // επανάληψη του μενού επιλογών μέχρι να δοθεί υπαρκή επιλογή
 
-      // τερματισμός προγράμματος σε περίπτωση επιλογής εξόδου
-      if (option == '2') {
-        MPI_Abort(MPI_COMM_WORLD, 0);
-        return 0;
+      // αποστολή επιλογής μένου στα υπόλοιπα ranks
+      for (int i = 1; i < size; i++) {
+        MPI_Send(&option, 1, MPI_CHAR, i, 300, MPI_COMM_WORLD);
       }
+    } else {
+      MPI_Recv(&option, 1, MPI_CHAR, 0, 300, MPI_COMM_WORLD, MPI_STATUS_IGNORE);
     }
   }
 
