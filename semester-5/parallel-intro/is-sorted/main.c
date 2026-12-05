@@ -13,9 +13,12 @@ int main(int argc, char **argv) {
   if (rank == 0) {
     printf("Give size of array: ");
     scanf("%d", &N);
+    for (int i = 1; i < size; i++) {
+      MPI_Send(&N, 1, MPI_INT, i, 0, MPI_COMM_WORLD);
+    }
+  } else {
+    MPI_Recv(&N, 1, MPI_INT, 0, 0, MPI_COMM_WORLD, MPI_STATUS_IGNORE);
   }
-
-  MPI_Bcast(&N, 1, MPI_INT, 0, MPI_COMM_WORLD);
 
   int *array = malloc(N * sizeof(int));
   if (array == NULL) {
@@ -29,12 +32,46 @@ int main(int argc, char **argv) {
       printf("Give array element %d: ", i + 1);
       scanf("%d", &array[i]);
     }
+    for (int i = 1; i < size; i++) {
+      MPI_Send(array, N, MPI_INT, i, 100, MPI_COMM_WORLD);
+    }
+  } else {
+    MPI_Recv(array, N, MPI_INT, 0, 100, MPI_COMM_WORLD, MPI_STATUS_IGNORE);
   }
 
-  MPI_Bcast(array, N, MPI_INT, 0, MPI_COMM_WORLD);
+  int who_broke_the_rules = -1;
 
-  if (rank < N) {
-    printf("Array element %d is %d\n", rank + 1, array[rank]);
+  int comparisons = N - 1;
+  int base = comparisons / size;
+  int remainder = comparisons % size;
+
+  /* Give the first `remainder` ranks one extra comparison. */
+  int count = base + (rank < remainder);
+  int start = rank * base + (rank < remainder ? rank : remainder);
+
+  for (int i = start; i < start + count; i++) {
+    if (array[i] > array[i + 1]) {
+      who_broke_the_rules = i;
+      break;
+    }
+  }
+
+  if (rank > 0) {
+    MPI_Send(&who_broke_the_rules, 1, MPI_INT, 0, 200, MPI_COMM_WORLD);
+  } else {
+    int result = who_broke_the_rules;
+    for (int i = 1; i < size; i++) {
+      MPI_Recv(&who_broke_the_rules, 1, MPI_INT, i, 200, MPI_COMM_WORLD,
+               MPI_STATUS_IGNORE);
+      if (result == -1) result = who_broke_the_rules;
+    }
+
+    if (result == -1) {
+      printf("The array is sorted\n");
+    } else {
+      printf("The array is not sorted because %d is greater than %d\n",
+             array[result], array[result + 1]);
+    }
   }
 
   free(array);
