@@ -26,24 +26,22 @@ int main(void) {
 
   if (by_id != NULL) {
     by_id->semester = 6;
-    free(by_id);
   }
 
   if (by_name != NULL) {
     by_name->id = 20390079;
-    free(by_name);
   }
 
   Node *sem3;
   linked_init(&sem3);
 
-  while (list != NULL) {
-    Node *temp = list;
-    list = temp->next;
-
+  Node *temp = list;
+  while (temp != NULL) {
     if (temp->semester == 3) {
       linked_insert(&sem3, temp->id, temp->fullname, temp->semester);
     }
+
+    temp = temp->next;
   }
 
   linked_clear(&list);

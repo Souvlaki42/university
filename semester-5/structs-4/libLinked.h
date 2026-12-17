@@ -18,5 +18,4 @@ Node* linked_search_name(Node **list, char *fullname);
 void linked_clear(Node **list);
 void linked_traverse(Node **list);
 
-
 #endif
